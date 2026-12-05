@@ -37,9 +37,13 @@ npm run dev
   - `chore`：設定や雑務
 - Linear の Issue がないときは、Issue 番号を書かない
 - タイトルに Issue 番号を入れると、マージしたときに Linear がその Issue を Done にする。Issue にまだ残りの作業があるときは、マージのあとで In Progress に戻す
+- 手元のセルフレビューはしない。レビューは CI のレビュー（`.github/workflows/claude-review.yml`）だけにする（NZQ-335。nzq-harness の README の「PR のレビューと自動マージ」）
+- 下書きでない PR は、Claude のレビュー（`review`）とほかの CI が全部通り、解決していないレビューのスレッドが無ければ、`.github/workflows/auto-merge.yml` がマージする。自分では `gh pr merge` しない。止めたい PR は下書きで出す
+- レビューの指摘で直すものは、直して push してから、返信してスレッドを解決にする。先に解決にすると、直す前のコミットがマージされるため
+- 持ち主（`nozaqix`）が出した PR でないもの（Dependabot などのボットや、フォークから来た PR）は、レビューも自動マージもしない。中身を見て、ユーザーがマージする
 
 ## Code Review Rules
 
 - レビューの指摘は、見出し、本文、直し方の提案まで、すべて日本語で書く。コードと、コマンドや設定の名前は、元のまま書いてよい
-- GitHub の PR に付けるレビュー（Codex の自動レビューと、`claude-review.yml` の Claude のレビュー）では、ファイルの特定の行に結びつく指摘を、その行にも付ける。まとめだけに書かない。手元のレビュー（`/self-review` など）は、PR に書き込まない
+- GitHub の PR に付けるレビュー（`claude-review.yml` の Claude のレビューと、Codex のレビュー）では、ファイルの特定の行に結びつく指摘を、その行にも付ける。まとめだけに書かない
 - 指摘には、どんな入力や状態のときに、何が起きるか（間違った結果、落ちる、データが消えるなど）を書く
