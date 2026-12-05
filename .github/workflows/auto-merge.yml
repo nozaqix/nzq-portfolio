@@ -42,6 +42,9 @@ jobs:
             const needsReview = pr.head.repo.full_name === `${context.repo.owner}/${context.repo.repo}`;
             // この実行のきっかけ（PR を出した、push した、下書きを外した）の時刻。これより前に始まった review は、前のきっかけの分なので数えない
             const triggeredAt = new Date(pr.updated_at).getTime();
+            // 通ったと見えても、あとから付くチェック（ランナーの順番待ちで遅れた CI など）があるかもしれないので、
+            // 続けて 2 回通ったと見えたときだけマージに進む（NZQ-335 の Claude のレビューの指摘）
+            let passedOnce = false;
             for (let i = 0; i < maxAttempts; i++) {
               // 待っているあいだに下書きに戻されたら、マージせずに止める
               const { data: current } = await github.rest.pulls.get({
@@ -83,9 +86,16 @@ jobs:
               const review = latest.get(required);
               const hasRequired = !needsReview || (review !== undefined && review.conclusion !== 'skipped');
               if (pending.length === 0 && hasRequired) {
-                core.info('All checks passed');
-                return;
+                if (passedOnce) {
+                  core.info('All checks passed');
+                  return;
+                }
+                passedOnce = true;
+                core.info('All checks passed once; check again after waiting for late checks');
+                await new Promise(r => setTimeout(r, interval));
+                continue;
               }
+              passedOnce = false;
               const waiting = pending.map(c => c.name);
               if (!hasRequired) waiting.push(`${required} (not started)`);
               core.info(`Waiting for: ${waiting.join(', ')}`);
