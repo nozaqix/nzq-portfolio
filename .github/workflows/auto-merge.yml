@@ -112,7 +112,8 @@ jobs:
         with:
           script: |
             // 行に付いたレビューの指摘（Claude、Codex、人）は、スレッドになる。解決（Resolve）していないものが 1 つでもあれば止める
-            // 直した側は push のあとにスレッドを解決にするので、レビューが先に終わっても、解決になるまで 10 分は待つ
+            // 待たずにすぐ落とす（指摘が出たのに何分も待つと、CI が止まって見えるため）。チェックを待つあいだ（review のあとに 30 秒の見直し）に、
+            // 直した側は push のあとのスレッドの解決を済ませておく。間に合わなかったときや、解決にしただけのときは、auto-merge を Re-run する
             const query = `query($owner: String!, $repo: String!, $number: Int!, $after: String) {
               repository(owner: $owner, name: $repo) {
                 pullRequest(number: $number) {
@@ -139,12 +140,7 @@ jobs:
               } while (after);
               return unresolved;
             };
-            let unresolved = await listUnresolved();
-            for (let i = 0; i < 20 && unresolved.length > 0; i++) {
-              core.info(`Waiting for ${unresolved.length} unresolved review thread(s)`);
-              await new Promise(r => setTimeout(r, 30000));
-              unresolved = await listUnresolved();
-            }
+            const unresolved = await listUnresolved();
             if (unresolved.length > 0) {
               const list = unresolved.map(t => `${t.path}:${t.line ?? '-'}（${t.comments.nodes[0]?.author?.login ?? '?'}）`);
               core.setFailed(`未解決のレビューの指摘が ${unresolved.length} 件あります。直して push し、スレッドを解決にしてください。解決にしただけのときは、この PR の一番新しい auto-merge の実行を Re-run してください: ${list.join(', ')}`);
